@@ -1,0 +1,29 @@
+name: RTOS C99 Core Unit Tests & Zero-Malloc Check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  rtos-c99:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile & run ISO C99 RTOS protocol core unit tests
+        run: |
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic -O2 \
+            -c extras/rtos/core/autoconnecto_rtos.c \
+            -o /tmp/autoconnecto_rtos.o
+          if nm -u /tmp/autoconnecto_rtos.o | grep -E '\b(malloc|calloc|realloc|free)\b'; then
+            echo "ERROR: dynamic heap symbol detected in autoconnecto_rtos.o" >&2
+            exit 1
+          fi
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic -O2 \
+            extras/rtos/core/autoconnecto_rtos.c \
+            extras/rtos/core/test_autoconnecto_rtos.c \
+            -lm -o /tmp/test_autoconnecto_rtos
+          /tmp/test_autoconnecto_rtos

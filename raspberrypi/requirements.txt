@@ -1,0 +1,6 @@
+# Prefer: pip install -e "../python[dotenv]"
+# This file keeps older instructions working.
+-e ../python[dotenv]
+
+# Optional: real GPIO on Raspberry Pi
+# gpiozero>=2.0

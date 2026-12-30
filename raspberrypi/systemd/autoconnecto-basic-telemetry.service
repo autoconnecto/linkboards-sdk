@@ -1,0 +1,17 @@
+[Unit]
+Description=Autoconnecto BasicTelemetry (MQTT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/autoconnecto-sdk/raspberrypi
+EnvironmentFile=/opt/autoconnecto-sdk/raspberrypi/.env
+# Install once: python3 -m venv /opt/autoconnecto-sdk/python/.venv && /opt/autoconnecto-sdk/python/.venv/bin/pip install -e /opt/autoconnecto-sdk/python
+ExecStart=/opt/autoconnecto-sdk/python/.venv/bin/python3 examples/BasicTelemetry_mqtt/basic_telemetry_mqtt.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,182 @@
+name: Arduino Compile (ESP32)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  clean-room-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify examples require zero local secrets or missing headers
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          examples = pathlib.Path("examples")
+          src = pathlib.Path("src")
+          errors = []
+          for ino in sorted(examples.rglob("*.ino")):
+              text = ino.read_text(encoding="utf-8", errors="ignore")
+              if "secrets.h" in text:
+                  errors.append(f"{ino}: references secrets.h")
+              for m in re.finditer(r'^\s*#include\s+"([^"]+)"', text, re.M):
+                  inc = m.group(1)
+                  if not ((ino.parent / inc).exists() or (src / inc).exists()):
+                      errors.append(f"{ino}: missing quoted header {inc}")
+          if list(examples.rglob("secrets.h*")):
+              errors.append("Found secrets.h* file under examples/")
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"Clean-room header check passed across {len(list(examples.rglob('*.ino')))} sketches.")
+          PY
+
+  compile:
+    needs: clean-room-check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fqbn: esp32:esp32:esp32
+            core: "3.0.0"
+            sketches: |
+              - examples/BasicTelemetry_mqtt
+              - examples/FreeRTOS_MultiTask_mqtt
+              - examples/BasicTelemetry_http
+              - examples/SwitchControl_mqtt
+              - examples/SwitchControl_http
+              - examples/RPCCommands_mqtt
+              - examples/RPCCommands_http
+              - examples/AllFunctionTest_mqtt
+              - examples/AllFunctionTest_http
+              - examples/Generator_Monitoring_mqtt
+              - examples/Machine_Runtime_mqtt
+              - examples/TelemetryBatch_http
+              - examples/TelemetryBatch_mqtt
+              - examples/WatchdogReconnect_mqtt
+              - examples/OtaFirmwareUpdate_mqtt
+          # Pin a known 3.x for broad coverage; also exercise Board Manager 4.0.0
+          # (package "latest" as of Dec 2026) so OTA SHA-256 stays green there.
+          - fqbn: esp32:esp32:esp32
+            core: "3.3.2"
+            sketches: |
+              - examples/AllFunctionTest_http
+              - examples/AllFunctionTest_lte_ppp_mqtt
+              - examples/AllFunctionTest_mqtt
+              - examples/Attributes_ClientVsShared_mqtt
+              - examples/Attributes_RestoreOnBoot_mqtt
+              - examples/BasicTelemetry_coaps
+              - examples/BasicTelemetry_http
+              - examples/BasicTelemetry_lte_ppp_mqtt
+              - examples/BasicTelemetry_mqtt
+              - examples/BoardSelfTest_mqtt
+              - examples/Claim_https
+              - examples/ClimateFleet_mqtt
+              - examples/DeepSleep_http
+              - examples/EnergyFleet_mqtt
+              - examples/esp32-claim
+              - examples/FleetSimulator_10_machines_http
+              - examples/FreeRTOS_MultiTask_mqtt
+              - examples/GatewayRelay_http
+              - examples/Generator_Monitoring_mqtt
+              - examples/GpsTracker_mqtt
+              - examples/HttpControlPoll_http
+              - examples/Machine_Runtime_mqtt
+              - examples/MqttConnectFault_mqtt
+              - examples/OfflineBuffer_mqtt
+              - examples/OtaFirmwareUpdate_mqtt
+              - examples/OtaHealthCheck_mqtt
+              - examples/OtaSoftwareUpdate_mqtt
+              - examples/Provision_https
+              - examples/RPCCommands_http
+              - examples/RPCCommands_mqtt
+              - examples/SwitchControl_http
+              - examples/SwitchControl_mqtt
+              - examples/TelemetryBatch_http
+              - examples/TelemetryBatch_mqtt
+              - examples/WatchdogReconnect_mqtt
+              - examples/WebFlasher_Starter
+              - examples/WidgetCoverage_mqtt
+              - examples/WifiJoinStrongest_mqtt
+          - fqbn: esp32:esp32:esp32
+            core: "4.0.0"
+            sketches: |
+              - examples/BasicTelemetry_mqtt
+              - examples/OtaFirmwareUpdate_mqtt
+          # C3 default app partition is ~1.25MB; OTA + TLS on 4.0 needs huge_app.
+          - fqbn: esp32:esp32:esp32c3:PartitionScheme=huge_app
+            core: "4.0.0"
+            sketches: |
+              - examples/BasicTelemetry_mqtt
+              - examples/OtaFirmwareUpdate_mqtt
+          - fqbn: esp32:esp32:esp32s3
+            core: "4.0.0"
+            sketches: |
+              - examples/BasicTelemetry_mqtt
+              - examples/OtaFirmwareUpdate_mqtt
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile sketches (${{ matrix.fqbn }} core ${{ matrix.core }})
+        uses: arduino/compile-sketches@v1
+        with:
+          fqbn: ${{ matrix.fqbn }}
+          platforms: |
+            - name: esp32:esp32
+              source-url: https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+              version: ${{ matrix.core }}
+          libraries: |
+            - source-path: ./
+            - name: ArduinoJson
+          sketch-paths: ${{ matrix.sketches }}
+          enable-warnings-report: true
+
+  esp8266:
+    needs: clean-room-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile ESP8266 HTTPS sketch
+        uses: arduino/compile-sketches@v1
+        with:
+          fqbn: esp8266:esp8266:generic
+          platforms: |
+            - name: esp8266:esp8266
+              source-url: https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          libraries: |
+            - source-path: ./
+            - name: ArduinoJson
+          sketch-paths: |
+            - examples/BasicTelemetry_esp8266
+          enable-warnings-report: true
+
+  pico-w:
+    needs: clean-room-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile Pico W HTTPS sketch
+        uses: arduino/compile-sketches@v1
+        with:
+          fqbn: rp2040:rp2040:rpipicow
+          platforms: |
+            - name: rp2040:rp2040
+              source-url: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+          libraries: |
+            - source-path: ./
+            - name: ArduinoJson
+          sketch-paths: |
+            - examples/BasicTelemetry_pico_w_http
+          enable-warnings-report: true

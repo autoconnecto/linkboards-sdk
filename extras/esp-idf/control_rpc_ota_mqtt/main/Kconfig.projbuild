@@ -1,0 +1,35 @@
+menu "Autoconnecto"
+
+    config AC_WIFI_SSID
+        string "Wi-Fi SSID"
+        default "YOUR_WIFI_SSID"
+
+    config AC_WIFI_PASSWORD
+        string "Wi-Fi Password"
+        default "YOUR_WIFI_PASSWORD"
+
+    config AC_DEVICE_TOKEN
+        string "Device Token"
+        default "YOUR_DEVICE_TOKEN"
+
+    config AC_MQTT_URI
+        string "Broker MQTTS URI"
+        default "mqtts://mqtt.autoconnecto.in:8883"
+
+    config AC_API_HOST
+        string "HTTPS API Host (for chunked OTA)"
+        default "api.autoconnecto.in"
+
+    config AC_FIRMWARE_VERSION
+        string "Running Firmware Semver"
+        default "1.0.0"
+
+    config AC_RELAY1_GPIO
+        int "Relay 1 GPIO Pin"
+        default 2
+
+    config AC_TELEMETRY_INTERVAL_MS
+        int "Telemetry Publish Interval (ms)"
+        default 30000
+
+endmenu
