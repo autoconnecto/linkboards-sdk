@@ -158,18 +158,19 @@ bool MQTTTransport::duplicateShared(
     ? value.substring(0, 47)
     : value;
 
+  SeenShared* slot = nullptr;
   for (int i = 0; i < seenSharedCount; i++) {
-    if (
-      strcmp(seenShared[i].key, key) == 0 &&
-      shown == seenShared[i].value &&
-      now - seenShared[i].at < 15000UL
-    ) {
-      return true;
+    if (strcmp(seenShared[i].key, key) == 0) {
+      slot = &seenShared[i];
+      break;
     }
   }
 
-  SeenShared* slot = nullptr;
-  if (seenSharedCount < 8) {
+  if (slot != nullptr) {
+    if (shown == slot->value && now - slot->at < 15000UL) {
+      return true;
+    }
+  } else if (seenSharedCount < 8) {
     slot = &seenShared[seenSharedCount++];
   } else {
     slot = &seenShared[0];

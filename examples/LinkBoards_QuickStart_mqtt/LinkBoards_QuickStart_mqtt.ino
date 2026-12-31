@@ -16,10 +16,19 @@ AutoconnectoSDK sdk;
 static unsigned long lastPubMs = 0;
 static int currentPwm = 65;
 
-void onSharedAttribute(const String& key, const String& value) {
-  Serial.printf("[LinkBoards] Control %s = %s\n", key.c_str(), value.c_str());
+void onAttrNum(const String& key, float value) {
+  Serial.printf("[LinkBoards] Num %s = %.2f\n", key.c_str(), value);
   if (key == "ch1") {
-    bool on = (value == "true" || value == "1" || value == "ON");
+    digitalWrite(RELAY_PIN, value >= 0.5f ? HIGH : LOW);
+  } else if (key == "pwm") {
+    currentPwm = constrain((int)roundf(value), 0, 100);
+  }
+}
+
+void onAttrStr(const String& key, const String& value) {
+  Serial.printf("[LinkBoards] Str %s = %s\n", key.c_str(), value.c_str());
+  if (key == "ch1") {
+    bool on = (value == "true" || value == "1" || value == "ON" || value == "on");
     digitalWrite(RELAY_PIN, on ? HIGH : LOW);
   } else if (key == "pwm") {
     currentPwm = constrain(value.toInt(), 0, 100);
@@ -44,6 +53,8 @@ void setup() {
   config.deviceToken = DEVICE_TOKEN;
   config.enableSerialLogs = true;
 
+  sdk.onAttributeUpdate(onAttrNum);
+  sdk.onAttributeStringUpdate(onAttrStr);
   sdk.begin(config);
   Serial.println("[LinkBoards] QuickStart node booted");
 }
