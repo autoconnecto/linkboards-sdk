@@ -35,12 +35,12 @@ void setup() {
   config.wifiSSID     = WIFI_SSID;
   config.wifiPassword = WIFI_PASSWORD;
 
-  // Dev server IP (switch to mqtt.linkboards.in:8883 + allowInsecureTLS=false once DNS is active)
-  config.mqttHost = "95.135.166.170";
-  config.mqttPort = 1883;
+  // Production TLS MQTT endpoint
+  config.mqttHost = "mqtt.linkboards.in";
+  config.mqttPort = 8883;
   config.enableMQTT = true;
   config.enableWS = false;
-  config.allowInsecureTLS = true;
+  config.allowInsecureTLS = false;
   config.deviceToken = DEVICE_TOKEN;
   config.enableSerialLogs = true;
 

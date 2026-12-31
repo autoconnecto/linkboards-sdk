@@ -10,7 +10,7 @@
      enter Device Name, Wi-Fi SSID, and Wi-Fi Password, then tap
      "Scan & Provision via BLE".
   3. The app writes JSON:
-       {"ssid":"...","pass":"...","token":"...","host":"95.135.166.170","port":1883}
+       {"ssid":"...","pass":"...","token":"...","host":"mqtt.linkboards.in","port":1883}
   4. The ESP32 saves credentials in NVS (Preferences) and reboots into normal
      Wi-Fi + MQTT telemetry/control mode.
 */
@@ -47,7 +47,7 @@ class ProvisionCallbacks : public BLECharacteristicCallbacks {
     const char* ssid = doc["ssid"] | "";
     const char* pass = doc["pass"] | "";
     const char* tok  = doc["token"] | "";
-    const char* host = doc["host"] | "95.135.166.170";
+    const char* host = doc["host"] | "mqtt.linkboards.in";
     int port         = doc["port"] | 1883;
 
     if (strlen(ssid) == 0 || strlen(tok) == 0) {
@@ -110,7 +110,7 @@ void setup() {
   wifiSsid    = prefs.getString("ssid", "");
   wifiPass    = prefs.getString("pass", "");
   deviceToken = prefs.getString("token", "");
-  mqttHost    = prefs.getString("host", "95.135.166.170");
+  mqttHost    = prefs.getString("host", "mqtt.linkboards.in");
   mqttPort    = prefs.getInt("port", 1883);
   prefs.end();
 
