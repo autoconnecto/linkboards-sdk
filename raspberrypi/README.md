@@ -1,83 +1,74 @@
-# Autoconnecto — Raspberry Pi / Linux SBC examples
+# LinkBoards — Raspberry Pi & Linux SBC Examples
 
-Python examples that mirror the ESP32 sketches under `examples/*.ino`. They use the **same telemetry keys, attributes, and RPC methods** so one dashboard works for both platforms.
+Python scripts for **Raspberry Pi 5 / 4 / 3 / Zero 2 W**, Orange Pi, Radxa ROCK, NVIDIA Jetson, BeagleBone, and Debian/Ubuntu gateways connecting to **`https://linkboards.in`** (`mqtts://mqtt.linkboards.in:8883`).
 
-**Installable SDK:** [`../python/`](../python/) — full install `pip install -e "../python[gpio,dotenv]"` (package **`autoconnecto`**: MQTT, HTTPS, GPIO). Same client the examples import.
+They share the **exact same human-readable telemetry keys, shared/client attributes, and RPC contract** (`devices/<DEVICE_TOKEN>/#`) as the `<LinkBoardsSDK.h>` C++ sketches so your Mobile Touch Canvas and Web Dashboards work identically across ESP32, Pico W, and Raspberry Pi.
 
-**Matching dashboards:** in the Autoconnecto app, open **Solutions** and search `SDK`. Each example has a template titled **`SDK · <Arduino example folder>`** (same keys as these Python scripts).
+---
 
-## Requirements
+## Fastest Start — Single-File `LinkBoards_RaspberryPi_QuickStart.py`
 
-- Raspberry Pi OS (or any Linux) with Python **3.9+**
-- Network access to `mqtt.autoconnecto.in` and/or `api.autoconnecto.in`
-- Device token from the Autoconnecto platform
+No virtual-env setup required to test — copy one file (or download it pre-filled with your Device Token from **Web Console → Devices → Inspect → Device Code → Raspberry Pi (`.py`)**):
 
-## Quick start
+```bash
+pip3 install paho-mqtt gpiozero
+export LINKBOARDS_DEVICE_TOKEN="YOUR_DEVICE_TOKEN"
+python3 LinkBoards_RaspberryPi_QuickStart.py
+```
+
+What `LinkBoards_RaspberryPi_QuickStart.py` does out of the box:
+1. Connects over verified **TLS 1.3 MQTTS (`mqtt.linkboards.in:8883`)** (with automatic zero-dependency `urllib.request` HTTPS fallback if `paho-mqtt` is absent).
+2. Reads real Raspberry Pi SoC temperature from `/sys/class/thermal/thermal_zone0/temp` and publishes `temperature`, `cpu_temp_c`, and `pwm` every 6 seconds.
+3. Subscribes to `devices/<TOKEN>/attributes/shared` and requests persisted cloud state on boot (`attributes/shared/request`), driving **BCM GPIO 17** (`ch1` relay) and **BCM GPIO 18** (`pwm` dimmer `0..100%`) via `gpiozero` and confirming `attributes/client`.
+4. Responds to live two-way RPC commands (`devices/<TOKEN>/rpc/request/+`).
+
+---
+
+## Installable `linkboards` Python Package (`../python/`)
+
+For multi-file gateway services or `systemd` daemons, install the local Python package:
 
 ```bash
 cd sdk/python
 python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -e ".[gpio,dotenv]"
-
-cd ../raspberrypi
-cp env.example .env
-# Edit .env — set AUTOCONNECTO_DEVICE_TOKEN
-
-python3 examples/BasicTelemetry_mqtt/basic_telemetry_mqtt.py
 ```
 
-Examples also add `python/src` to `sys.path` so a git checkout works without install; prefer `pip install -e ".[gpio,dotenv]"` for production and systemd.
+```python
+from linkboards import LinkBoardsClient
 
-Named boards: Raspberry Pi 5 / 4 / 3 / Zero 2 W, Orange Pi 5, Radxa ROCK 5, BeagleBone, industrial Debian gateways.
+client = LinkBoardsClient("YOUR_DEVICE_TOKEN", host="mqtt.linkboards.in", port=8883)
+client.on_attribute(lambda attrs: print("Shared attributes:", attrs))
+client.connect()
+client.send_telemetry({"temperature": 42.6, "voltage": 5.08})
+```
 
-## Run on boot (systemd)
+---
 
-1. Install the package into a venv at a stable path, e.g. `/opt/autoconnecto-sdk/python/.venv`.
-2. Put `.env` under `/opt/autoconnecto-sdk/raspberrypi/.env`.
-3. Point the unit’s `ExecStart` at that venv’s Python and the example script (see `systemd/autoconnecto-basic-telemetry.service`).
+## Run on Boot (`systemd`)
+
+Create `/etc/systemd/system/linkboards-rpi.service`:
+
+```ini
+[Unit]
+Description=LinkBoards Raspberry Pi Telemetry & GPIO Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment="LINKBOARDS_DEVICE_TOKEN=YOUR_DEVICE_TOKEN"
+ExecStart=/usr/bin/python3 /opt/linkboards/LinkBoards_RaspberryPi_QuickStart.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
 
 ```bash
-sudo cp systemd/autoconnecto-basic-telemetry.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now autoconnecto-basic-telemetry.service
-sudo journalctl -u autoconnecto-basic-telemetry.service -f
-```
-
-## Examples (mirror ESP32)
-
-| Folder | Script | Transport |
-|--------|--------|-----------|
-| `BasicTelemetry_mqtt` | `basic_telemetry_mqtt.py` | MQTTS |
-| `BasicTelemetry_http` | `basic_telemetry_http.py` | HTTPS |
-| `SwitchControl_mqtt` | `switch_control_mqtt.py` | MQTTS + shared attrs |
-| `SwitchControl_http` | `switch_control_http.py` | HTTPS poll shared attrs |
-| `RPCCommands_mqtt` | `rpc_commands_mqtt.py` | MQTTS + RPC |
-| `RPCCommands_http` | `rpc_commands_http.py` | HTTPS (no RPC) |
-| `AllFunctionTest_mqtt` | `all_function_test_mqtt.py` | Full MQTT demo |
-| `AllFunctionTest_http` | `all_function_test_http.py` | Full HTTP demo |
-| `Generator_Monitoring_mqtt` | `generator_monitoring_mqtt.py` | MQTTS (Generator Monitoring widget) |
-
-Server/integration samples remain under `examples/integrations/` (not duplicated here).
-
-## Configuration
-
-See `env.example`. TLS uses the CA bundled in the `autoconnecto` package (same ISRG X1+X2 as `src/AutoconnectoIsrgRoots.h`). Override with `AUTOCONNECTO_CA_FILE` if needed. A copy remains under `ca/` for reference.
-
-## GPIO (optional)
-
-Relays default to BCM pins `2,4,5,18` (same as ESP32 examples). Override with `AUTOCONNECTO_RELAY_PINS=2,4,5,18`.
-
-Install `gpiozero` (`pip install "autoconnecto[gpio]"`) on the Pi for real outputs; without it, examples **simulate** relay state in the log.
-
-## Layout
-
-```text
-python/                 # installable package (pip install -e ./python)
-  src/autoconnecto/
-raspberrypi/
-  common/               # thin shims → autoconnecto (compat)
-  ca/                   # reference TLS roots
-  examples/             # one folder per ESP32 example name
-  requirements.txt      # points at ../python
+sudo systemctl enable --now linkboards-rpi.service
+sudo journalctl -u linkboards-rpi.service -f
 ```

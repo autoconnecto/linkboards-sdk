@@ -5,10 +5,11 @@
 - [Docs quick start](https://linkboards.in/docs/)
 - Source & releases: [github.com/autoconnecto/linkboards-sdk](https://github.com/autoconnecto/linkboards-sdk)
 
-**Version:** 1.0.0  
-**Tested board:** ESP32 (ESP32 Arduino core). This is the only architecture in `library.properties`. HTTPS example sketches for ESP8266 and Pico W exist in the repo but have not been run on those boards.
-**Transport:** MQTT over WSS (primary) / MQTTS (fallback). Standalone examples also cover **HTTPS** and **CoAPS** (not inside the Arduino class).  
-**Alignment:** see [`EXAMPLES_MATRIX.md`](EXAMPLES_MATRIX.md) for examples vs current Platform capabilities.
+**Version:** 1.1.0  
+**Supported Arduino Architectures (`architectures=*`):** ESP32 (`WROOM/S2/S3/C3/C6`), ESP8266 (`NodeMCU / Wemos D1 Mini`), Raspberry Pi Pico W / Pico 2 W (`RP2040 / RP2350`), STM32 (`Nucleo / Discovery / BluePill` + W5500 Ethernet), Arduino Uno R4 WiFi, SAMD, Teensy, and 4G LTE Cellular (`TinyGSM` `SIM7600 / A7670 / Quectel EC200` via `sdk.setNetworkClient()`).  
+**Raspberry Pi & Linux SBCs:** Single-file ready-to-run [`raspberrypi/LinkBoards_RaspberryPi_QuickStart.py`](raspberrypi/LinkBoards_RaspberryPi_QuickStart.py) + installable Python package (`python/`, `linkboards` `v1.1.0`).  
+**Board Verification:** ESP32 (`ESP32-D0WD-V3` `COM3`) verified `9/9 PASS` (`B1–B9`, including `1.18 MB` 73-chunk HTTPS `.bin` OTA upgrade); ESP8266, RP2040 Pico W, STM32 Ethernet, STM32 LoRaWAN, and ESP32 + 4G LTE TinyGSM compile-verified locally (`6/6 PASS`) plus `LinkBoards_RaspberryPi_QuickStart.py` syntax-verified (`Code review + compile-verified — non-ESP32 physical silicon not yet bench-flashed`).
+**Transport:** Standard MQTTS (`:8883` TLS 1.3), WSS (`:8084` on ESP32), TCP MQTT (`:1883`), and HTTPS REST.
 
 See **[CHANGELOG.md](CHANGELOG.md)** for release notes.
 
@@ -64,7 +65,7 @@ Installable Python client (MQTT/HTTPS + GPIO; same cloud contract as ESP32) - **
 
 - `python/` - full: `pip install -e "./python[gpio,dotenv]"` (package **`linkboards`**, `from linkboards import LinkBoardsClient`)
 - Boards: Raspberry Pi 5/4/3/Zero 2 W, Orange Pi 5, Radxa ROCK 5, BeagleBone, Debian gateways
-- `raspberrypi/README.md` - examples mirroring ESP32 sketch names
+- `raspberrypi/LinkBoards_RaspberryPi_QuickStart.py` & `raspberrypi/README.md` - single-file Raspberry Pi SoC temperature + BCM GPIO 17/18 MQTTS `:8883` starter script
 - Docs: [LinkBoards Docs](https://linkboards.in/docs/)
 - `examples/integrations/` - gateway/webhook scripts (curl, Python, ChirpStack/TTN)
 

@@ -1,8 +1,12 @@
 # Changelog
 
-This repository ships the **Autoconnecto Arduino SDK** (`src/`, `examples/`), an installable **Python package** (`python/` — `pip install -e ./python`, name **`autoconnecto`**), and **Linux SBC examples** (`raspberrypi/`).
+This repository ships **`LinkBoardsSDK`** (`src/`, `examples/` — indexed in the official Arduino IDE Library Manager), an installable **Python package** (`python/` — `pip install -e ./python`, package **`linkboards`**), **MicroPython client** (`micropython/`), and **Linux SBC / RTOS / ESP-IDF examples**.
 
-Library Manager users receive tagged releases (`vX.Y.Z`) of the Arduino library. Python and Raspberry Pi examples track the same git history.
+## v1.1.0 (02 Jan 2027)
+
+- **Multi-Architecture `<LinkBoardsSDK.h>` (`architectures=*`):** Added zero-extra-dependency portable MQTT 3.1.1 + TLS engine (`src/portable/LinkBoardsPortableSDK.h`), optional `#define LINKBOARDS_USE_CUSTOM_CLIENT` override for external `Client&` adapters on ESP32 (`TinyGsmClient`, `EthernetClient`), and tightened `src/core/Esp32Only.h` (`#if defined(ESP32) || defined(ARDUINO_ARCH_ESP32)`), enabling the exact same 14-line `<LinkBoardsSDK.h>` C++ API across **ESP32**, **ESP8266** (BearSSL MQTTS `:8883`), **Raspberry Pi Pico W / Pico 2 W** (`RP2040/RP2350` MQTTS `:8883`), **Arduino Uno R4 WiFi** (`WiFiS3`), **STM32 + W5500 Wired Ethernet**, and **4G LTE Cellular (`TinyGSM` `SIM7600/EC200`)** via `sdk.setNetworkClient(Client&)`.
+- **6 New Multi-Board Arduino Sketches + Raspberry Pi QuickStart Script:** Added `LinkBoards_ESP8266_QuickStart`, `LinkBoards_PicoW_QuickStart`, `LinkBoards_STM32_Ethernet_mqtt`, `LinkBoards_UnoR4_WiFi_QuickStart`, `LinkBoards_Cellular_TinyGSM_mqtt`, `LinkBoards_LoRaWAN_Payload_Format`, and standalone Raspberry Pi Python starter `raspberrypi/LinkBoards_RaspberryPi_QuickStart.py` (Pi SoC thermal sensor + `gpiozero` BCM 17/18 + MQTTS `:8883` + zero-dep HTTPS fallback; Python package bumped to `1.1.0`).
+- **Hardware Verification:** Physical ESP32-D0WD-V3 (`COM3`) verified `9/9 PASS` (`B1–B9` incl. 73-chunk HTTPS `.bin` FOTA `app0 -> app1`); ESP8266, RP2040 Pico W, STM32 Ethernet, STM32 LoRaWAN, and ESP32 TinyGSM compile-verified (`6/6 PASS`) across installed Arduino cores (non-ESP32 boards & Raspberry Pi script: Code review + static/compile only — not board-verified).
 
 ## v1.8.16
 

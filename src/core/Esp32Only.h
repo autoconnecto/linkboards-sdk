@@ -1,7 +1,9 @@
 #pragma once
 
-// MQTT, WiFi, and the ESP32 OTA client are not compiled for ESP8266 or RP2040.
-// Those boards use the HTTPS examples and AutoconnectoIsrgRoots.h.
-#if !defined(ESP8266) && !defined(ARDUINO_ARCH_RP2040)
+// Full ESP32 native transport (MQTTS + WSS + ESP32 dual-slot OTA + ESP32 PPP)
+// compiles on ESP32 / S2 / S3 / C3 / C6; all other Arduino architectures
+// (ESP8266, RP2040/RP2350 Pico W, STM32, Uno R4 WiFi, SAMD, Teensy, Ethernet,
+// Cellular TinyGSM) automatically use src/portable/LinkBoardsPortableSDK.h.
+#if defined(ESP32) || defined(ARDUINO_ARCH_ESP32)
 #define AUTOCONNECTO_ESP32_CLIENT 1
 #endif
