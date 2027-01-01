@@ -1,18 +1,14 @@
-# Autoconnecto Arduino SDK
+# LinkBoards Arduino SDK
 
-**ESP32 MQTT / HTTPS client** for the [Autoconnecto](https://www.autoconnecto.in/) IoT platform (India): telemetry, shared and client attributes, RPC, and OTA.
+**ESP32 MQTT / HTTPS client** for the [LinkBoards](https://linkboards.in/) IoT platform: telemetry, shared and client attributes, RPC, SoftAP/BLE provisioning, and OTA.
 
-- Quick path: [ESP32 MQTT on the site](https://www.autoconnecto.in/esp32-mqtt) - [Docs quick start](https://docs.autoconnecto.in/guide/esp32-quickstart.html)
-- [Arduino Library Manager](https://docs.arduino.cc/libraries/autoconnectosdk/): search **AutoconnectoSDK**
-- [PlatformIO Registry](https://registry.platformio.org/libraries/autoconnecto/AutoconnectoSDK): `lib_deps = autoconnecto/AutoconnectoSDK`
+- [Docs quick start](https://linkboards.in/docs/)
+- Source & releases: [github.com/autoconnecto/linkboards-sdk](https://github.com/autoconnecto/linkboards-sdk)
 
-**Version:** 1.8.16  
-**Platform:** Autoconnecto IoT (cloud app tracks separately, e.g. Platform 2.0.x)  
+**Version:** 1.0.0  
 **Tested board:** ESP32 (ESP32 Arduino core). This is the only architecture in `library.properties`. HTTPS example sketches for ESP8266 and Pico W exist in the repo but have not been run on those boards.
 **Transport:** MQTT over WSS (primary) / MQTTS (fallback). Standalone examples also cover **HTTPS** and **CoAPS** (not inside the Arduino class).  
 **Alignment:** see [`EXAMPLES_MATRIX.md`](EXAMPLES_MATRIX.md) for examples vs current Platform capabilities.
-
-**Source & updates:** [github.com/autoconnecto/autoconnecto-sdk](https://github.com/autoconnecto/autoconnecto-sdk). Releases are tagged `vX.Y.Z`.
 
 See **[CHANGELOG.md](CHANGELOG.md)** for release notes.
 

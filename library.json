@@ -1,7 +1,7 @@
 {
-    "name":  "AutoconnectoSDK",
-    "version":  "1.8.16",
-    "description":  "ESP32 MQTT and HTTPS IoT client for Autoconnecto (India): telemetry, shared and client attributes, RPC, and OTA firmware. Arduino and PlatformIO.",
+    "name":  "LinkBoardsSDK",
+    "version":  "1.0.0",
+    "description":  "ESP32 MQTT and HTTPS IoT client for LinkBoards: telemetry, shared and client attributes, RPC, SoftAP/BLE provisioning, and OTA firmware. Arduino and PlatformIO.",
     "keywords":  [
                      "esp32",
                      "mqtt",
@@ -12,21 +12,21 @@
                      "rpc",
                      "ota",
                      "iot",
-                     "autoconnecto",
+                     "linkboards",
                      "arduino",
                      "india",
                      "dashboard",
                      "https"
                  ],
-    "homepage":  "https://docs.autoconnecto.in/guide/esp32-quickstart.html",
+    "homepage":  "https://linkboards.in/docs/",
     "repository":  {
                        "type":  "git",
-                       "url":  "https://github.com/autoconnecto/autoconnecto-sdk.git"
+                       "url":  "https://github.com/autoconnecto/linkboards-sdk.git"
                    },
     "authors":  [
                     {
-                        "name":  "Autoconnecto",
-                        "url":  "https://www.autoconnecto.in",
+                        "name":  "LinkBoards",
+                        "url":  "https://linkboards.in",
                         "maintainer":  true
                     }
                 ],
@@ -35,7 +35,7 @@
     "platforms":  [
                       "espressif32"
                   ],
-    "headers":  "AutoconnectoSDK.h",
+    "headers":  "LinkBoardsSDK.h",
     "dependencies":  {
                          "bblanchon/ArduinoJson":  "*"
                      }
