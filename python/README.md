@@ -1,64 +1,23 @@
-# Autoconnecto Python SDK (Linux SBC)
+# LinkBoards Python SDK
 
-Installable client for **Raspberry Pi**, Orange Pi, Radxa ROCK, BeagleBone, and Debian/Ubuntu industrial gateways. Same MQTT/HTTPS device contract as the ESP32 Arduino SDK (telemetry, shared attributes, client attributes, RPC), plus **GPIO** via gpiozero (digital out/in and Switch relay channels).
+Single-file Python 3.8+ SDK for Raspberry Pi, Linux, Windows, and edge gateways.
 
-This is a **device client**, not a local platform edge.
-
-## Install (full — MQTT + HTTPS + GPIO)
+## Install
 
 ```bash
-cd python
-python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[gpio,dotenv]"
+pip install paho-mqtt
 ```
 
-On a headless x86 gateway with no pins, omit gpio: `pip install -e ".[dotenv]"`. GPIO calls then log as simulated.
+*(If `paho-mqtt` is not installed, `send_telemetry()` automatically falls back to built-in HTTPS `POST /api/v1/{token}/telemetry` with zero external dependencies.)*
 
-After PyPI publish:
+## Usage
+
+Copy `linkboards.py` next to your script and run:
 
 ```bash
-pip install "autoconnecto[gpio,dotenv]"
+export LINKBOARDS_DEVICE_TOKEN="your-device-token"
+python example.py
 ```
 
-## Quick use
-
-```python
-import os
-os.environ["AUTOCONNECTO_DEVICE_TOKEN"] = "YOUR_TOKEN"
-
-from autoconnecto import AutoconnectoMqttDevice, load_settings, gpio
-
-settings = load_settings()
-mqtt = AutoconnectoMqttDevice(settings)
-mqtt.connect()
-mqtt.send_telemetry({"temperature": 28.5})
-
-# Digital out (BCM numbering on Raspberry Pi)
-gpio.write(17, True)
-# Digital in
-pressed = gpio.read(27)
-# Switch channels 1–4 → pins from AUTOCONNECTO_RELAY_PINS (default 2,4,5,18)
-gpio.set_relay(1, True, settings.relay_pins)
-```
-
-TLS uses the bundled ISRG root CA. Override with `AUTOCONNECTO_CA_FILE` if needed.
-
-## Named boards
-
-| Board | Notes |
-|-------|--------|
-| **Raspberry Pi 5 / 4 / 3** | Primary — gpiozero + Raspberry Pi OS |
-| **Raspberry Pi Zero 2 W** | Same OS/GPIO path; Wi‑Fi |
-| **Orange Pi 5** (and similar Allwinner/Rockchip Orange Pi) | Debian images; GPIO when gpiozero/pin factory works on that image |
-| **Radxa ROCK 5 / ROCK Pi** | Same class as above |
-| **BeagleBone Black / AI** | Debian; confirm pin numbering for your cape |
-| **Industrial x86 / ARM Debian gateways** | MQTT/HTTPS full; GPIO only if the vendor exposes Linux GPIO |
-
-## Examples
-
-Runnable scripts mirroring ESP32 sketch names: [`../raspberrypi/examples/`](../raspberrypi/examples/). Prefer `pip install -e ".[gpio,dotenv]"` before running SwitchControl / AllFunctionTest on a Pi.
-
-## Version
-
-Tracks the Autoconnecto SDK release line (`pyproject.toml` / `library.properties`).
+- **Broker:** `mqtt.linkboards.in:8883` (MQTTS TLS)
+- **Topics:** `devices/{token}/telemetry`, `devices/{token}/attributes/shared`, `devices/{token}/attributes/client`, `devices/{token}/rpc/request/+`
