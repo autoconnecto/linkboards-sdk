@@ -3,14 +3,14 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "autoconnecto"
-version = "1.7.101"
-description = "Autoconnecto IoT client for Linux SBCs (Raspberry Pi, Orange Pi, Rockchip, BeagleBone, Debian gateways) — MQTT, HTTPS, and GPIO (gpiozero), same contract as the ESP32 Arduino SDK."
+name = "linkboards"
+version = "0.4.0"
+description = "LinkBoards Python SDK for Raspberry Pi, Linux SBCs, and Edge Gateways — MQTTS, HTTPS fallback, shared attributes, RPC, and GPIO."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Autoconnecto" }]
-keywords = ["iot", "mqtt", "autoconnecto", "raspberry-pi", "gpio", "gateway", "sbc"]
+authors = [{ name = "LinkBoards" }]
+keywords = ["iot", "mqtt", "linkboards", "esp32", "raspberry-pi", "gpio", "gateway"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -33,10 +33,12 @@ dotenv = ["python-dotenv>=1.0"]
 dev = ["build", "twine"]
 
 [project.urls]
-Homepage = "https://www.autoconnecto.in"
-Documentation = "https://docs.autoconnecto.in/guide/linux-sbc-quickstart.html"
-Repository = "https://github.com/autoconnecto/autoconnecto-sdk"
-"ESP32 Arduino SDK" = "https://github.com/autoconnecto/autoconnecto-sdk"
+Homepage = "https://linkboards.in"
+Documentation = "https://linkboards.in/docs/"
+Repository = "https://github.com/autoconnecto/linkboards-sdk"
+
+[tool.setuptools]
+py-modules = ["linkboards"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

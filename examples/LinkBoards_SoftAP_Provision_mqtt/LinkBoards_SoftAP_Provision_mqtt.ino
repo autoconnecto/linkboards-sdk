@@ -10,19 +10,26 @@
 #include <WebServer.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
-#include <AutoconnectoSDK.h>
+#include <LinkBoardsSDK.h>
 
 #define BOOT_BTN_PIN 0
 #define RELAY_PIN 2
 
 Preferences prefs;
 WebServer server(80);
-AutoconnectoSDK sdk;
+LinkBoardsSDK sdk;
 
 bool provisioned = false;
 unsigned long lastPubMs = 0;
 
+void sendCorsHeaders() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+}
+
 void handleProvisionPost() {
+  sendCorsHeaders();
   if (!server.hasArg("plain")) {
     server.send(400, "application/json", "{\"error\":\"Missing JSON body\"}");
     return;
@@ -66,19 +73,31 @@ void startSoftAp() {
   WiFi.softAP(apName);
   Serial.printf("[LinkBoards SoftAP] Started AP: %s IP: %s\n", apName, WiFi.softAPIP().toString().c_str());
 
+  server.on("/provision", HTTP_OPTIONS, []() {
+    sendCorsHeaders();
+    server.send(204);
+  });
   server.on("/provision", HTTP_POST, handleProvisionPost);
-  server.on("/health", HTTP_GET, []() { server.send(200, "application/json", "{\"ok\":true}"); });
+  server.on("/health", HTTP_GET, []() {
+    sendCorsHeaders();
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
   server.begin();
 }
 
 void onAttrNum(const String& key, float value) {
-  if (key == "ch1") digitalWrite(RELAY_PIN, value >= 0.5f ? HIGH : LOW);
+  if (key == "ch1") {
+    bool on = value >= 0.5f;
+    digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+    sdk.sendClientAttribute("ch1", on ? 1.0f : 0.0f);
+  }
 }
 
 void onAttrStr(const String& key, const String& value) {
   if (key == "ch1") {
     bool on = (value == "true" || value == "1" || value == "ON" || value == "on");
     digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+    sdk.sendClientAttribute("ch1", on ? 1.0f : 0.0f);
   }
 }
 
@@ -103,17 +122,22 @@ void setup() {
 
   provisioned = true;
   SDKConfig cfg;
-  cfg.wifiSSID = ssid;
-  cfg.wifiPassword = pass;
-  cfg.deviceToken = token;
-  cfg.mqttHost = host;
-  cfg.mqttPort = port;
-  cfg.enableMQTT = true;
+  cfg.wifiSSID         = ssid;
+  cfg.wifiPassword     = pass;
+  cfg.deviceToken      = token;
+  cfg.mqttHost         = host;
+  cfg.mqttPort         = (uint16_t)port;
+  cfg.enableMQTT       = true;
+  cfg.enableWS         = false;
+  cfg.mqttUseTls       = (port == 8883);
   cfg.allowInsecureTLS = false;
   cfg.enableSerialLogs = true;
 
   sdk.onAttributeUpdate(onAttrNum);
   sdk.onAttributeStringUpdate(onAttrStr);
+  sdk.onConnect([](bool connected) {
+    if (connected) sdk.requestSharedAttributes();
+  });
   sdk.begin(cfg);
   Serial.println("[LinkBoards SoftAP] Provisioned node booted");
 }
@@ -137,7 +161,7 @@ void loop() {
 
   sdk.loop();
   unsigned long now = millis();
-  if (lastPubMs == 0 || now - lastPubMs >= 5000UL) {
+  if (lastPubMs == 0 || now - lastPubMs >= 6000UL) {
     lastPubMs = now;
     StaticJsonDocument<128> doc;
     doc["temperature"] = 27.5f;

@@ -1,3 +1,11 @@
 **/secrets.h
 *.log
 build/
+dist/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.DS_Store

@@ -26,14 +26,20 @@ def _bundled_ca() -> Path:
 
 
 def load_settings() -> Settings:
-    token = os.environ.get("AUTOCONNECTO_DEVICE_TOKEN", "").strip()
+    token = (
+        os.environ.get("LINKBOARDS_DEVICE_TOKEN", "").strip()
+        or os.environ.get("AUTOCONNECTO_DEVICE_TOKEN", "").strip()
+    )
     if not token:
         raise SystemExit(
-            "Set AUTOCONNECTO_DEVICE_TOKEN "
+            "Set LINKBOARDS_DEVICE_TOKEN "
             "(copy raspberrypi/env.example to .env, or export in the shell)"
         )
 
-    ca = os.environ.get("AUTOCONNECTO_CA_FILE", "").strip()
+    ca = (
+        os.environ.get("LINKBOARDS_CA_FILE", "").strip()
+        or os.environ.get("AUTOCONNECTO_CA_FILE", "").strip()
+    )
     if ca:
         ca_path = Path(ca)
     else:
@@ -41,7 +47,10 @@ def load_settings() -> Settings:
     if not ca_path.is_file():
         raise SystemExit(f"CA bundle not found: {ca_path}")
 
-    pins_raw = os.environ.get("AUTOCONNECTO_RELAY_PINS", "2,4,5,18")
+    pins_raw = os.environ.get(
+        "LINKBOARDS_RELAY_PINS",
+        os.environ.get("AUTOCONNECTO_RELAY_PINS", "2,4,5,18"),
+    )
     pins: list[int] = []
     for part in pins_raw.split(","):
         part = part.strip()
@@ -51,14 +60,24 @@ def load_settings() -> Settings:
     return Settings(
         device_token=token,
         mqtt_host=os.environ.get(
-            "AUTOCONNECTO_MQTT_HOST", "mqtt.autoconnecto.in"
+            "LINKBOARDS_MQTT_HOST",
+            os.environ.get("AUTOCONNECTO_MQTT_HOST", "mqtt.linkboards.in"),
         ),
-        mqtt_port=int(os.environ.get("AUTOCONNECTO_MQTT_PORT", "8883")),
+        mqtt_port=int(
+            os.environ.get(
+                "LINKBOARDS_MQTT_PORT",
+                os.environ.get("AUTOCONNECTO_MQTT_PORT", "8883"),
+            )
+        ),
         api_host=os.environ.get(
-            "AUTOCONNECTO_API_HOST", "api.autoconnecto.in"
+            "LINKBOARDS_API_HOST",
+            os.environ.get("AUTOCONNECTO_API_HOST", "linkboards.in"),
         ),
         ca_file=ca_path,
-        insecure_tls=os.environ.get("AUTOCONNECTO_INSECURE_TLS", "0")
+        insecure_tls=(
+            os.environ.get("LINKBOARDS_INSECURE_TLS")
+            or os.environ.get("AUTOCONNECTO_INSECURE_TLS", "0")
+        )
         in ("1", "true", "yes"),
         relay_pins=tuple(pins) if pins else (2, 4, 5, 18),
     )

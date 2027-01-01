@@ -1,15 +1,15 @@
 /*
-  LinkBoards BLE Wi-Fi Provisioning + MQTT Example (ESP32)
+  LinkBoards BLE Wi-Fi Provisioning + MQTTS + OTA Example (ESP32)
 
   Flow:
   1. On first boot (or when BOOT button GPIO0 is held for 3s), the ESP32 starts
-     advertising over BLE as "LinkBoards-<MAC>" with:
+     advertising over BLE as "LinkBoards-<MAC>" with 517-byte MTU:
        Service UUID:        4fafc201-1fb5-459e-8fcc-c5c9c331914b
        Characteristic UUID: beb5483e-36e1-4688-b7f5-ea07361b26a8
-  2. In the LinkBoards mobile app, tap "+ Add Device" -> "BLE Wi-Fi Setup",
+  2. In the LinkBoards mobile app, tap "+ Add Device" -> "BLE",
      enter Device Name, Wi-Fi SSID, and Wi-Fi Password, then tap
      "Scan & Provision via BLE".
-  3. The app writes JSON:
+  3. The app writes JSON (single packet or chunked):
        {"ssid":"...","pass":"...","token":"...","host":"mqtt.linkboards.in","port":8883}
   4. The ESP32 saves credentials in NVS (Preferences) and reboots into normal
      Wi-Fi + MQTTS telemetry/control mode.
@@ -20,14 +20,14 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <ArduinoJson.h>
-#include <AutoconnectoSDK.h>
+#include <LinkBoardsSDK.h>
 #include <OtaUpdate.h>
 
 #define BLE_SERVICE_UUID "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
 #define BLE_CHAR_UUID    "beb5483e-36e1-4688-b7f5-ea07361b26a8"
 #define RESET_PIN        0
 #define RELAY_PIN        2
-#define FW_VERSION       "0.1.0"
+#define FW_VERSION       "0.4.0"
 
 Preferences prefs;
 String wifiSsid, wifiPass, deviceToken, mqttHost;
@@ -36,19 +36,29 @@ bool provisioned = false;
 int currentPwm = 65;
 volatile bool pendingRestart = false;
 unsigned long restartAtMs = 0;
+static String bleRxBuffer;
 
-AutoconnectoSDK sdk;
+LinkBoardsSDK sdk;
 AutoconnectoOta ota;
 bool otaMarkedValid = false;
 
 class ProvisionCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* pChar) override {
-    String raw = pChar->getValue().c_str();
-    StaticJsonDocument<512> doc;
-    if (deserializeJson(doc, raw) != DeserializationError::Ok) {
-      Serial.println("[BLE] Invalid JSON payload");
+    String chunk = String(pChar->getValue().c_str());
+    if (chunk.isEmpty()) return;
+    bleRxBuffer += chunk;
+    if (bleRxBuffer.length() > 1024) {
+      bleRxBuffer = "";
       return;
     }
+
+    StaticJsonDocument<512> doc;
+    if (deserializeJson(doc, bleRxBuffer) != DeserializationError::Ok) {
+      // Wait for next BLE chunk if payload exceeded phone MTU
+      return;
+    }
+    bleRxBuffer = "";
+
     const char* ssid = doc["ssid"] | "";
     const char* pass = doc["pass"] | "";
     const char* tok  = doc["token"] | "";
@@ -80,6 +90,7 @@ void startBleProvisioning() {
   snprintf(advName, sizeof(advName), "LinkBoards-%04X", (uint16_t)(chipId & 0xFFFF));
 
   BLEDevice::init(advName);
+  BLEDevice::setMTU(517);
   BLEServer* server = BLEDevice::createServer();
   BLEService* service = server->createService(BLE_SERVICE_UUID);
   BLECharacteristic* ch = service->createCharacteristic(
@@ -102,9 +113,12 @@ void onAttrNum(const String& key, float value) {
   Serial.printf("[MQTT] Num %s = %.2f\n", key.c_str(), value);
   ota.onSharedAttribute(key, value);
   if (key == "ch1") {
-    digitalWrite(RELAY_PIN, value >= 0.5f ? HIGH : LOW);
+    bool on = value >= 0.5f;
+    digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+    sdk.sendClientAttribute("ch1", on ? 1.0f : 0.0f);
   } else if (key == "pwm") {
     currentPwm = constrain((int)roundf(value), 0, 100);
+    sdk.sendClientAttribute("pwm", (float)currentPwm);
   }
 }
 
@@ -114,8 +128,10 @@ void onAttrStr(const String& key, const String& value) {
   if (key == "ch1") {
     bool on = (value == "true" || value == "1" || value == "ON" || value == "on");
     digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+    sdk.sendClientAttribute("ch1", on ? 1.0f : 0.0f);
   } else if (key == "pwm") {
     currentPwm = constrain(value.toInt(), 0, 100);
+    sdk.sendClientAttribute("pwm", (float)currentPwm);
   }
 }
 
@@ -141,18 +157,22 @@ void setup() {
 
   provisioned = true;
   SDKConfig config;
-  config.wifiSSID     = wifiSsid;
-  config.wifiPassword = wifiPass;
-  config.mqttHost     = mqttHost;
-  config.mqttPort     = (uint16_t)mqttPort;
-  config.enableMQTT   = true;
-  config.enableWS     = false;
-  config.allowInsecureTLS = (mqttPort != 8883);
-  config.deviceToken  = deviceToken;
+  config.wifiSSID         = wifiSsid;
+  config.wifiPassword     = wifiPass;
+  config.mqttHost         = mqttHost;
+  config.mqttPort         = (uint16_t)mqttPort;
+  config.enableMQTT       = true;
+  config.enableWS         = false;
+  config.mqttUseTls       = (mqttPort == 8883);
+  config.allowInsecureTLS = false;
+  config.deviceToken      = deviceToken;
   config.enableSerialLogs = true;
 
   sdk.onAttributeUpdate(onAttrNum);
   sdk.onAttributeStringUpdate(onAttrStr);
+  sdk.onConnect([](bool connected) {
+    if (connected) sdk.requestSharedAttributes();
+  });
   sdk.begin(config);
 
   OtaConfig otaCfg;
@@ -206,7 +226,7 @@ void loop() {
   }
 
   unsigned long now = millis();
-  if (lastTelemetry == 0 || now - lastTelemetry >= 5000UL) {
+  if (lastTelemetry == 0 || now - lastTelemetry >= 6000UL) {
     lastTelemetry = now;
     StaticJsonDocument<256> doc;
     doc["temperature"] = roundf((27.5f + 1.5f * sinf((float)now / 15000.0f)) * 10.0f) / 10.0f;

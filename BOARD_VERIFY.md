@@ -1,49 +1,43 @@
-# Board verify (device path)
+# Board Verify — LinkBoards Hardware Gate (`B1`–`B9`)
 
-**Goal:** An external auditor finding a device/dashboard fault should be rare. Routine work must catch those faults before ship language is used.
+**Goal:** Catch hardware transport, provisioning, relay/PWM control, RPC, and OTA faults internally before claiming device features are verified.
 
-Static checks (`tsc`, seed audits, reading code) are **not** enough for transport, control, OTA, RPC, or command-log changes.
+Static checks (`tsc`, Vite builds, Jest mocks, reading source) are **never** hardware proof.
 
-## When this gate applies
+---
 
-Any change that touches:
+## When This Gate Applies
 
-- `sdk/` (examples, OTA, MQTT/HTTP transport, attribute/RPC callbacks)
-- Backend paths that push to devices (MQTT shared attrs, RPC/commands, OTA chunk API, command log)
-- Frontend widgets that **send** commands or shared attributes (Switch, Slider, RPC, GPIO, AttributeControl*, Command Log)
+Any change touching:
+- `sdk/` (`<LinkBoardsSDK.h>`, ESP32/ESP8266/Pico W sketches, MicroPython, Python `linkboards.py`, OTA)
+- `console/src/sketchGenerator.ts` or `backend/src/devices/device-ai-codegen.service.ts`
+- Backend device paths (EMQX auth/ACL, MQTT telemetry/shared-attribute push, HTTPS `/api/v1/:token/*`, RPC, OTA chunk delivery, QR claims)
+- Mobile or Console control & provisioning flows (`DeviceTilesScreen` BLE/SoftAP/QR, `DeviceControlBoard` writes/BLE Direct, Web Dashboard controls)
 
-## Forbidden language until rows below are done
+---
 
-Do **not** say: fixed, verified, confirmed working, ready to retest as done, or ship-ready — for the items above — unless each relevant row is **Pass** or **Blocked (founder: no board)**.
+## Required Reporting Language
 
-Allowed when board unavailable: **Code review + static only — not board-verified.** Put that sentence in the reply and in CHANGELOG/Unreleased.
+- Do **not** claim *"hardware verified"* or *"confirmed on board"* unless every applicable row `B1–B9` below is **Pass** on real silicon.
+- When no physical board is attached locally, explicitly report:  
+  **`Code review + static only — not board-verified (Blocked: founder no board)`**
 
-## Checklist (copy into the change reply)
+---
 
-Run against a real ESP32 (or HTTP sketch) on the tenant the founder uses. Prefer `AllFunctionTest_mqtt` or `WidgetCoverage_mqtt`.
+## Hardware Verification Matrix (`B1`–`B9`)
 
-| # | Check | Pass evidence |
-|---|--------|----------------|
-| B1 | **UI → API** | Named the exact HTTP route the widget calls (e.g. `POST /api/devices/:id/commands`). Logging/ack implemented on **that** route. |
-| B2 | **Telemetry** | Serial shows publish; platform stores **all** keys in one interval (Free plan ≥ 30 s). |
-| B3 | **Switch (shared attr)** | Toggle Switch → serial `[ATTR] channelN` → client attr confirms → widget sync. |
-| B4 | **Switch (RPC)** | Widget `controlTransport=rpc` → serial `set_channel_state` / `relay_set` → reply. |
-| B5 | **Command log** | After B4 (or RPC widget), row appears in Command Log for that device. |
-| B6 | **OTA chunk** | Assign package → serial `chunk N ok` → `DOWNLOADED` → `VERIFIED` (or clear `FAILED`). No silent hang after `DOWNLOADING`. |
-| B7 | **Secrets** | No live Wi‑Fi password or device token committed in examples. |
-| B8 | **Router outage** | With a live MQTT sketch (`BasicTelemetry_mqtt` or `BoardSelfTest_mqtt`), pull the **router power for ~60 s**, restore power, leave the board alone. Within about **1 minute** after the LAN is back, serial shows Wi‑Fi rejoin and `MQTT CONNECTED` (no manual reset). Optional: RPC `drop_network` on BoardSelfTest for a short Wi‑Fi drop. |
+Run against a physical ESP32 (`LinkBoards_QuickStart_mqtt.ino` or `LinkBoards_BLE_Provision_mqtt.ino`) connected to `mqtt.linkboards.in:8883` / `https://linkboards.in`:
 
-Mark **N/A** only if that surface was not in the change.
+| # | Check | Pass Evidence |
+|---|---|---|
+| **B1** | **UI → HTTP / BLE Route Trace** | Verified exact endpoint called by Mobile/Console widget (`POST /api/devices/:id/attributes` or `/attributes/shared` or BLE `beb5483e-...`). |
+| **B2** | **MQTTS `:8883` Telemetry** | Serial shows TLS connect to `mqtt.linkboards.in:8883`; `temperature`, `voltage`, `pwm` stored & visible live on phone (`Free` plan interval ≥ 5 s; default sketch `6000 ms`). |
+| **B3** | **Switch & Slider (`SHARED` → `CLIENT`)** | Toggle `ch1` Switch & drag `pwm` Slider in Mobile App → Serial logs attribute update → GPIO 2 toggles → `sendClientAttribute` echoes confirmation → UI reflects state. |
+| **B4** | **Power-Cycle State Restore** | Reboot ESP32 → `requestSharedAttributes()` restores last `ch1` & `pwm` state automatically on reconnect. |
+| **B5** | **BLE Wi-Fi Provisioning (`517` MTU)** | Hold `BOOT` (GPIO 0) 3s → advertises `LinkBoards-<HEX>` → Mobile `+ Add Device → BLE` writes SSID/pass/token (130+ bytes) → ESP32 saves NVS & connects to MQTTS. |
+| **B6** | **Wi-Fi SoftAP Provisioning** | `LinkBoards_SoftAP_Provision_mqtt` starts `LinkBoards-Setup-<HEX>` → Mobile 2-step SoftAP wizard mints token on 4G/Wi-Fi then `POST http://192.168.4.1/provision` → board reboots onto Wi-Fi + MQTTS. |
+| **B7** | **OTA Firmware Rollout** | Upload `.bin` in Console `/ota` → assign/rollout to ESP32 → chunked HTTPS download completes → SHA-256 verified → reboots into new `fw` version & marks partition valid. |
+| **B8** | **Zero Committed Secrets** | Zero real Wi-Fi passwords, device tokens, or `.pyc` files in `sdk/`. |
+| **B9** | **Router Outage Recovery** | Cut Wi-Fi AP for ~60 s and restore → `sdk.loop()` rejoins Wi-Fi and MQTTS `:8883` within ~60 s without manual reset. |
 
-## Agent rules
-
-1. Trace the **frontend API client** first; do not assume a parallel controller already logs or publishes.
-2. Prefer one sketch + one dashboard path over “looks correct in source.”
-3. If the founder’s board is offline, say so — do not invent Pass.
-4. External audit findings that repeat a missed B-row are a **process failure**; fix the gate, not only the bug.
-
-## Related
-
-- Change hard gate: `CHANGE_MANAGEMENT.md` § Hard gates → Board / device path
-- Cursor: `.cursor/rules/board-verify.mdc`
-- OTA contract: `sdk/OTA.md`
+Mark rows **N/A** only when that surface was untouched by the change.

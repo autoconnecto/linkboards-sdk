@@ -33,22 +33,26 @@ class ServerCallbacks : public BLEServerCallbacks {
 
 class AttrWriteCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *pChar) override {
-    String val = pChar->getValue();
+    String val = String(pChar->getValue().c_str());
     if (val.length() == 0) return;
     Serial.print("[BLE RX] ");
     Serial.println(val);
 
-    JsonDocument doc;
+    StaticJsonDocument<256> doc;
     if (deserializeJson(doc, val) == DeserializationError::Ok) {
-      if (doc["ch1"].is<bool>()) {
+      if (!doc["ch1"].isNull()) {
         bool on = doc["ch1"].as<bool>();
         digitalWrite(RELAY_PIN, on ? HIGH : LOW);
         Serial.printf("[GPIO] ch1 -> %s\n", on ? "HIGH" : "LOW");
       }
-      if (doc["pump"].is<bool>()) {
+      if (!doc["pump"].isNull()) {
         bool on = doc["pump"].as<bool>();
         digitalWrite(RELAY_PIN, on ? HIGH : LOW);
         Serial.printf("[GPIO] pump -> %s\n", on ? "HIGH" : "LOW");
+      }
+      if (!doc["pwm"].isNull()) {
+        int pwmVal = constrain(doc["pwm"].as<int>(), 0, 100);
+        Serial.printf("[PWM] pwm -> %d%%\n", pwmVal);
       }
     }
   }
@@ -60,6 +64,7 @@ void setup() {
   digitalWrite(RELAY_PIN, LOW);
 
   BLEDevice::init("LinkBoards-BLE-Direct");
+  BLEDevice::setMTU(517);
   BLEServer *pServer = BLEDevice::createServer();
   pServer->setCallbacks(new ServerCallbacks());
 

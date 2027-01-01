@@ -16,7 +16,7 @@ See **[CHANGELOG.md](CHANGELOG.md)** for release notes.
 
 ## What this SDK does
 
-The Autoconnecto SDK connects your ESP32 to the Autoconnecto IoT platform. Once connected, your device can:
+The LinkBoards SDK (`<LinkBoardsSDK.h>`) connects your ESP32 to the LinkBoards IoT platform (`https://linkboards.in`). Once connected, your device can:
 
 - Send **telemetry** (sensor readings) that appear as realtime charts on your dashboard
 - Receive **shared attributes** from the dashboard (e.g. switch state, slider value, voltage limit) and apply them to hardware
@@ -62,10 +62,10 @@ If your users start on STM32 boards, begin with the Arduino-core path here:
 
 Installable Python client (MQTT/HTTPS + GPIO; same cloud contract as ESP32) - **not** a local platform edge:
 
-- `python/` - full: `pip install -e "./python[gpio,dotenv]"` (package **`autoconnecto`**)
+- `python/` - full: `pip install -e "./python[gpio,dotenv]"` (package **`linkboards`**, `from linkboards import LinkBoardsClient`)
 - Boards: Raspberry Pi 5/4/3/Zero 2 W, Orange Pi 5, Radxa ROCK 5, BeagleBone, Debian gateways
 - `raspberrypi/README.md` - examples mirroring ESP32 sketch names
-- Docs: [Linux SBC quick start](https://docs.autoconnecto.in/guide/linux-sbc-quickstart.html)
+- Docs: [LinkBoards Docs](https://linkboards.in/docs/)
 - `examples/integrations/` - gateway/webhook scripts (curl, Python, ChirpStack/TTN)
 
 ### Other MCU families (docs)
@@ -158,73 +158,61 @@ Linux:    ~/Arduino/libraries/AutoconnectoSDK/
 
 Restart Arduino IDE.
 
-### Option C - Arduino Library Manager
+### Option C - Git ZIP / Library Folder
 
-The library is listed in the Arduino Library Manager. In Arduino IDE: **Sketch > Include Library > Manage Libraries**, search **AutoconnectoSDK**, install.
-
-Listing: [docs.arduino.cc/libraries/autoconnectosdk](https://docs.arduino.cc/libraries/autoconnectosdk/)
+Download the ZIP from [github.com/autoconnecto/linkboards-sdk](https://github.com/autoconnecto/linkboards-sdk) and install in Arduino IDE via **Sketch > Include Library > Add .ZIP Library...**.
 
 ### Option D - PlatformIO
 
 ```ini
-lib_deps = autoconnecto/AutoconnectoSDK
+lib_deps =
+  https://github.com/autoconnecto/linkboards-sdk.git
+  bblanchon/ArduinoJson @ ^7.0.0
 ```
-
-Listing: [registry.platformio.org/libraries/autoconnecto/AutoconnectoSDK](https://registry.platformio.org/libraries/autoconnecto/AutoconnectoSDK)
-
-Maintainers: see **`ARDUINO_LIBRARY_MANAGER.md`** for `arduino-lint` and the registry update path.
 
 ---
 
 ## Quick Start
 
 ```cpp
-#include <AutoconnectoSDK.h>
+#include <LinkBoardsSDK.h>
 
-AutoconnectoSDK sdk;
+LinkBoardsSDK sdk;
 
-// Called when dashboard writes a shared attribute
+// Called when mobile app or web console writes a shared attribute
 void onAttributeUpdate(const String& key, float value) {
-  if (key == "channel1") {
-    digitalWrite(RELAY_PIN, value > 0.5 ? HIGH : LOW);
-    sdk.sendClientAttribute("channel1", value > 0.5 ? 1.0 : 0.0); // confirm back
-  }
-}
-
-// Called when an RPC command arrives from the dashboard
-void onRPC(const String& method, JsonObject payload) {
-  if (method == "reboot") {
-    StaticJsonDocument<64> reply;
-    reply["success"] = true;
-    sdk.replyRPC(reply);
-    delay(1000);
-    ESP.restart();
+  if (key == "ch1") {
+    digitalWrite(RELAY_PIN, value >= 0.5f ? HIGH : LOW);
+    sdk.sendClientAttribute("ch1", value >= 0.5f ? 1.0f : 0.0f); // confirm back
   }
 }
 
 void setup() {
   SDKConfig config;
-  config.wifiSSID        = "YOUR_WIFI";
-  config.wifiPassword    = "YOUR_PASSWORD";
-  config.mqttHost        = "mqtt.autoconnecto.in";
-  config.mqttPort        = 8883;
-  config.wssPort         = 8084;
-  config.deviceToken     = "YOUR_DEVICE_TOKEN"; // set at the top of your sketch
-  config.enableWS        = true;
-  config.enableMQTT      = true;
+  config.wifiSSID         = "YOUR_WIFI";
+  config.wifiPassword     = "YOUR_PASSWORD";
+  config.mqttHost         = "mqtt.linkboards.in";
+  config.mqttPort         = 8883;
+  config.deviceToken      = "YOUR_DEVICE_TOKEN";
+  config.enableWS         = false;
+  config.enableMQTT       = true;
+  config.mqttUseTls       = true;
   config.allowInsecureTLS = false;
-  config.rootCA          = AUTOCONNECTO_ROOT_CA; // macro in AutoconnectoIsrgRoots.h (included via SDK)
 
   sdk.onAttributeUpdate(onAttributeUpdate);
-  sdk.onRPC(onRPC);
+  sdk.onConnect([](bool connected) {
+    if (connected) sdk.requestSharedAttributes();
+  });
   sdk.begin(config);
-  sdk.requestSharedAttributes(); // restore state after power cycle
 }
 
+static unsigned long lastPub = 0;
 void loop() {
   sdk.loop(); // must be called frequently - never delay() > 50ms
-  sdk.sendTelemetry("temperature", 25.4);
-  delay(10);
+  if (millis() - lastPub >= 6000UL) {
+    lastPub = millis();
+    sdk.sendTelemetry("temperature", 25.4f);
+  }
 }
 ```
 
@@ -264,7 +252,7 @@ bool ok = sdk.connected(); // true if transport is active
 
 ### Telemetry
 
-Plan `min_telemetry_interval_sec` applies per device (Free **30s**, Hobby 10s, Starter 5s, Growth/Enterprise 1s). Each `sendTelemetry` call is one reading. Prefer **one JsonDocument** with all keys per interval - back-to-back calls in the same second drop every key after the first.
+Plan `min_telemetry_interval_sec` applies per device (Free **5s**, Maker **1s**, Pro/Business/Enterprise sub-second). Each `sendTelemetry` call is one reading. Prefer **one JsonDocument** with all keys per interval (e.g. every `6000UL` ms on Free).
 
 ```cpp
 // Preferred: one message, all keys

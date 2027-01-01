@@ -23,7 +23,7 @@
 #define WIFI_SSID "YOUR_WIFI_SSID"
 #define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
 #define DEVICE_TOKEN "YOUR_DEVICE_TOKEN"
-static const char* API_HOST = "api.autoconnecto.in";
+static const char* API_HOST = "linkboards.in";
 static const int COMMAND_PIN = 2;
 
 BearSSL::WiFiClientSecure tlsClient;
@@ -111,8 +111,9 @@ void pollShared() {
     } else {
       Serial.println(value.as<float>(), 3);
     }
-    if (strcmp(key, "relay") == 0) {
-      digitalWrite(COMMAND_PIN, value.as<float>() > 0.5f ? HIGH : LOW);
+    if (strcmp(key, "ch1") == 0 || strcmp(key, "relay") == 0) {
+      bool on = value.is<bool>() ? value.as<bool>() : (value.as<float>() > 0.5f);
+      digitalWrite(COMMAND_PIN, on ? HIGH : LOW);
     }
   }
 }
@@ -146,7 +147,7 @@ void loop() {
 
   unsigned long now = millis();
 
-  if (now - lastTelemetry > 30000) {
+  if (now - lastTelemetry > 6000) {
     lastTelemetry = now;
     StaticJsonDocument<128> tel;
     tel["temperature"] = (float)random(20, 35);

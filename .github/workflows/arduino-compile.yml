@@ -46,6 +46,10 @@ jobs:
           - fqbn: esp32:esp32:esp32
             core: "3.0.0"
             sketches: |
+              - examples/LinkBoards_QuickStart_mqtt
+              - examples/LinkBoards_BLE_Provision_mqtt
+              - examples/LinkBoards_SoftAP_Provision_mqtt
+              - examples/LinkBoards_BLE_DirectControl
               - examples/BasicTelemetry_mqtt
               - examples/FreeRTOS_MultiTask_mqtt
               - examples/BasicTelemetry_http
@@ -74,6 +78,10 @@ jobs:
               - examples/BasicTelemetry_coaps
               - examples/BasicTelemetry_http
               - examples/BasicTelemetry_lte_ppp_mqtt
+              - examples/LinkBoards_QuickStart_mqtt
+              - examples/LinkBoards_BLE_Provision_mqtt
+              - examples/LinkBoards_SoftAP_Provision_mqtt
+              - examples/LinkBoards_BLE_DirectControl
               - examples/BasicTelemetry_mqtt
               - examples/BoardSelfTest_mqtt
               - examples/Claim_https
@@ -107,17 +115,29 @@ jobs:
           - fqbn: esp32:esp32:esp32
             core: "4.0.0"
             sketches: |
+              - examples/LinkBoards_QuickStart_mqtt
+              - examples/LinkBoards_BLE_Provision_mqtt
+              - examples/LinkBoards_SoftAP_Provision_mqtt
+              - examples/LinkBoards_BLE_DirectControl
               - examples/BasicTelemetry_mqtt
               - examples/OtaFirmwareUpdate_mqtt
           # C3 default app partition is ~1.25MB; OTA + TLS on 4.0 needs huge_app.
           - fqbn: esp32:esp32:esp32c3:PartitionScheme=huge_app
             core: "4.0.0"
             sketches: |
+              - examples/LinkBoards_QuickStart_mqtt
+              - examples/LinkBoards_BLE_Provision_mqtt
+              - examples/LinkBoards_SoftAP_Provision_mqtt
+              - examples/LinkBoards_BLE_DirectControl
               - examples/BasicTelemetry_mqtt
               - examples/OtaFirmwareUpdate_mqtt
           - fqbn: esp32:esp32:esp32s3
             core: "4.0.0"
             sketches: |
+              - examples/LinkBoards_QuickStart_mqtt
+              - examples/LinkBoards_BLE_Provision_mqtt
+              - examples/LinkBoards_SoftAP_Provision_mqtt
+              - examples/LinkBoards_BLE_DirectControl
               - examples/BasicTelemetry_mqtt
               - examples/OtaFirmwareUpdate_mqtt
 

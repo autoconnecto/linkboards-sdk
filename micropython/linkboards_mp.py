@@ -2,6 +2,7 @@
 LinkBoards MicroPython SDK (ESP32, ESP8266, Raspberry Pi Pico W).
 
 Requires standard MicroPython `umqtt.simple` (`mip.install("umqtt.simple")`).
+Defaults to MQTTS TLS on port 8883 (`mqtt.linkboards.in`).
 """
 
 import ujson
@@ -13,8 +14,8 @@ class LinkBoardsClient:
         self,
         device_token,
         host="mqtt.linkboards.in",
-        port=1883,
-        ssl=False,
+        port=8883,
+        ssl=True,
         keepalive=60,
     ):
         self.token = str(device_token).strip()
@@ -27,18 +28,32 @@ class LinkBoardsClient:
         self.topic_telemetry = "devices/{}/telemetry".format(self.token)
         self.topic_client_attrs = "devices/{}/attributes/client".format(self.token)
         self.topic_shared_attrs = "devices/{}/attributes/shared".format(self.token)
+        self.topic_shared_req = "devices/{}/attributes/shared/request".format(self.token)
+        self.topic_shared_resp = "devices/{}/attributes/shared/response".format(self.token)
         self.topic_rpc_sub = "devices/{}/rpc/request/+".format(self.token)
         self.topic_rpc_resp_prefix = "devices/{}/rpc/response/".format(self.token)
 
-        self.mqtt = MQTTClient(
-            client_id=self.token,
-            server=self.host,
-            port=self.port,
-            user=self.token,
-            password="",
-            keepalive=keepalive,
-            ssl=self.ssl,
-        )
+        try:
+            self.mqtt = MQTTClient(
+                client_id=self.token,
+                server=self.host,
+                port=self.port,
+                user=self.token,
+                password="",
+                keepalive=keepalive,
+                ssl=self.ssl,
+                ssl_params={"server_hostname": self.host} if self.ssl else {},
+            )
+        except TypeError:
+            self.mqtt = MQTTClient(
+                client_id=self.token,
+                server=self.host,
+                port=self.port,
+                user=self.token,
+                password="",
+                keepalive=keepalive,
+                ssl=self.ssl,
+            )
         self.mqtt.set_callback(self._on_msg)
 
     def on_attribute(self, fn):
@@ -54,9 +69,10 @@ class LinkBoardsClient:
         except Exception:
             return
 
-        if topic == self.topic_shared_attrs and isinstance(data, dict):
+        if topic in (self.topic_shared_attrs, self.topic_shared_resp) and isinstance(data, dict):
+            attrs = data.get("shared") if isinstance(data.get("shared"), dict) else data
             if self._attr_cb:
-                self._attr_cb(data)
+                self._attr_cb(attrs)
         elif "/rpc/request/" in topic and isinstance(data, dict):
             req_id = topic.rsplit("/", 1)[-1]
             if self._rpc_cb:
@@ -67,7 +83,12 @@ class LinkBoardsClient:
     def connect(self):
         self.mqtt.connect()
         self.mqtt.subscribe(self.topic_shared_attrs)
+        self.mqtt.subscribe(self.topic_shared_resp)
         self.mqtt.subscribe(self.topic_rpc_sub)
+        self.request_shared_attributes()
+
+    def request_shared_attributes(self):
+        self.mqtt.publish(self.topic_shared_req, b"{}")
 
     def check_msg(self):
         self.mqtt.check_msg()

@@ -77,6 +77,14 @@ class LinkBoardsClient:
         return f"devices/{self.token}/attributes/shared"
 
     @property
+    def topic_shared_attrs_req(self) -> str:
+        return f"devices/{self.token}/attributes/shared/request"
+
+    @property
+    def topic_shared_attrs_resp(self) -> str:
+        return f"devices/{self.token}/attributes/shared/response"
+
+    @property
     def topic_rpc_request_sub(self) -> str:
         return f"devices/{self.token}/rpc/request/+"
 
@@ -97,7 +105,9 @@ class LinkBoardsClient:
         if code == 0:
             self._connected.set()
             client.subscribe(self.topic_shared_attrs, qos=1)
+            client.subscribe(self.topic_shared_attrs_resp, qos=1)
             client.subscribe(self.topic_rpc_request_sub, qos=1)
+            client.publish(self.topic_shared_attrs_req, b"{}", qos=1)
 
     def _on_disconnect(self, client: Any, userdata: Any, *args: Any) -> None:
         self._connected.clear()
@@ -110,9 +120,10 @@ class LinkBoardsClient:
         except Exception:
             return
 
-        if topic == self.topic_shared_attrs and isinstance(payload, dict):
+        if topic in (self.topic_shared_attrs, self.topic_shared_attrs_resp) and isinstance(payload, dict):
+            attrs = payload.get("shared") if isinstance(payload.get("shared"), dict) else payload
             for fn in self._attr_handlers:
-                fn(payload)
+                fn(attrs)
         elif "/rpc/request/" in topic and isinstance(payload, dict):
             req_id = topic.rsplit("/", 1)[-1]
             method = str(payload.get("method", ""))
@@ -158,6 +169,11 @@ class LinkBoardsClient:
         with urllib.request.urlopen(req, timeout=10) as resp:
             if resp.status >= 400:
                 raise RuntimeError(f"HTTP telemetry failed: {resp.status}")
+
+    def request_shared_attributes(self) -> None:
+        if self._client is None or not self._connected.is_set():
+            raise RuntimeError("MQTT client is not connected")
+        self._client.publish(self.topic_shared_attrs_req, b"{}", qos=1)
 
     def send_client_attributes(self, attrs: Dict[str, Any]) -> None:
         if self._client is None or not self._connected.is_set():

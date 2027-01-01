@@ -22,7 +22,7 @@
 #define WIFI_SSID "YOUR_WIFI_SSID"
 #define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
 #define DEVICE_TOKEN "YOUR_DEVICE_TOKEN"
-static const char* API_HOST = "api.autoconnecto.in";
+static const char* API_HOST = "linkboards.in";
 WiFiClientSecure tlsClient;
 
 String apiPath(const char* suffix) {
@@ -103,9 +103,9 @@ void loop() {
 
   unsigned long now = millis();
 
-  if (now - lastTelemetry > 30000) {
+  if (now - lastTelemetry > 6000) {
     lastTelemetry = now;
-    JsonDocument tel;
+    StaticJsonDocument<128> tel;
     tel["temperature"] = (float)random(20, 35);
     tel["humidity"] = (float)random(40, 80);
     String body;
@@ -119,7 +119,7 @@ void loop() {
 
   if (now - lastAttr > 60000) {
     lastAttr = now;
-    JsonDocument attrs;
+    StaticJsonDocument<128> attrs;
     attrs["uptime"] = millis() / 1000;
     String body;
     serializeJson(attrs, body);

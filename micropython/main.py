@@ -16,7 +16,7 @@ while not wlan.isconnected():
     time.sleep(0.5)
 print("WiFi connected:", wlan.ifconfig()[0])
 
-client = LinkBoardsClient(DEVICE_TOKEN, host="mqtt.linkboards.in", port=1883, ssl=False)
+client = LinkBoardsClient(DEVICE_TOKEN, host="mqtt.linkboards.in", port=8883, ssl=True)
 
 
 def on_attr(attrs):
@@ -29,13 +29,13 @@ def on_attr(attrs):
 
 client.on_attribute(on_attr)
 client.connect()
-print("Connected to LinkBoards")
+print("Connected to LinkBoards over MQTTS")
 
 last_send = 0
 while True:
     client.check_msg()
     now = time.ticks_ms()
-    if time.ticks_diff(now, last_send) >= 5000:
+    if time.ticks_diff(now, last_send) >= 6000:
         client.send_telemetry({"temperature": 26.4, "voltage": 230.0})
         last_send = now
     time.sleep(0.1)
